@@ -1270,6 +1270,72 @@ async def budgets_upsert(payload: BudgetBatchUpsert, user: Dict[str, Any] = Depe
     return {"status": "ok"}
 
 
+# ---- Reports (Expense Export) ----
+
+
+@api_router.get("/reports/expenses/data", response_model=ExpenseReportDataResponse)
+async def expense_report_data(
+    month: str = Query(...),
+    user: Dict[str, Any] = Depends(get_current_user),
+) -> ExpenseReportDataResponse:
+    return await build_expense_report_data(user=user, month=month)
+
+
+@api_router.get("/reports/expenses/pdf")
+async def expense_report_pdf(
+    month: str = Query(...),
+    user: Dict[str, Any] = Depends(get_current_user),
+):
+    report = await build_expense_report_data(user=user, month=month)
+    pdf_bytes = build_expense_pdf(user=user, month=month, report=report)
+
+    filename = safe_filename(f"Laporan_Pengeluaran_{month}_{user.get('name','User')}.pdf")
+    headers = {
+        "Content-Disposition": f"attachment; filename*=UTF-8''{filename}",
+        "Cache-Control": "no-store",
+    }
+    return StreamingResponse(BytesIO(pdf_bytes), media_type="application/pdf", headers=headers)
+
+
+@api_router.get("/reports/expenses/xlsx")
+async def expense_report_xlsx(
+    month: str = Query(...),
+    user: Dict[str, Any] = Depends(get_current_user),
+):
+    report = await build_expense_report_data(user=user, month=month)
+    xlsx_bytes = build_expense_xlsx_single_month(user=user, month=month, report=report)
+
+    filename = safe_filename(f"Laporan_Pengeluaran_{month}_{user.get('name','User')}.xlsx")
+    headers = {
+        "Content-Disposition": f"attachment; filename*=UTF-8''{filename}",
+        "Cache-Control": "no-store",
+    }
+    return StreamingResponse(
+        BytesIO(xlsx_bytes),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers=headers,
+    )
+
+
+@api_router.get("/reports/expenses/xlsx-year")
+async def expense_report_xlsx_year(
+    year: int = Query(..., ge=2000, le=2100),
+    user: Dict[str, Any] = Depends(get_current_user),
+):
+    xlsx_bytes = await build_expense_xlsx_year(user=user, year=year)
+
+    filename = safe_filename(f"Laporan_Pengeluaran_{year}_{user.get('name','User')}.xlsx")
+    headers = {
+        "Content-Disposition": f"attachment; filename*=UTF-8''{filename}",
+        "Cache-Control": "no-store",
+    }
+    return StreamingResponse(
+        BytesIO(xlsx_bytes),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers=headers,
+    )
+
+
 # ---- Transactions ----
 
 
