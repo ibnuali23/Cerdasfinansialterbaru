@@ -962,6 +962,13 @@ class CerdasFinansialTester:
         test_results.append(("Admin Functionality", self.test_admin_functionality()))
         test_results.append(("Admin Access Control", self.test_admin_page_access_control()))
         
+        # New expense reporting tests
+        test_results.append(("Expense Report Data API", self.test_expense_report_data_endpoint()))
+        test_results.append(("Expense Report PDF Export", self.test_expense_report_pdf_endpoint()))
+        test_results.append(("Expense Report XLSX Export", self.test_expense_report_xlsx_endpoint()))
+        test_results.append(("Expense Report Yearly XLSX", self.test_expense_report_xlsx_year_endpoint()))
+        test_results.append(("Expense-Only Filtering", self.test_expense_only_filtering()))
+        
         # Print results
         print(f"\n📊 Test Results Summary:")
         print(f"Tests run: {self.tests_run}")
