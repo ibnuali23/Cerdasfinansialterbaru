@@ -301,8 +301,6 @@ class ExpenseReportDataResponse(BaseModel):
     rows: List[ReportExpenseRow]
     totals_by_category: List[ReportCategoryTotal]
 
-    amount: float
-
 
 class DashboardOverviewResponse(BaseModel):
     month: str
