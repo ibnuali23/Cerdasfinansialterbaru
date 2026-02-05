@@ -107,8 +107,9 @@ def month_start_end(year: int, month: int) -> Tuple[date, date]:
 
 
 def rp(n: float) -> float:
-    # store amounts as number (float) for MVP. Prefer int in production.
-    return float(round(n, 2))
+    # IDR biasanya tanpa desimal. Untuk menghindari isu presisi float,
+    # kita bulatkan ke rupiah terdekat.
+    return float(int(round(float(n or 0), 0)))
 
 
 # -------------------------
