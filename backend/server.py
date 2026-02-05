@@ -846,7 +846,7 @@ def build_expense_xlsx_single_month(*, user: Dict[str, Any], month: str, report:
     return out.getvalue()
 
 
-def build_expense_xlsx_year(*, user: Dict[str, Any], year: int) -> bytes:
+async def build_expense_xlsx_year(*, user: Dict[str, Any], year: int) -> bytes:
     wb = Workbook()
     # remove default sheet
     default = wb.active
