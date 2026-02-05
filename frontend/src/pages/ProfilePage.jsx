@@ -595,7 +595,20 @@ export default function ProfilePage() {
   }
 
   useEffect(() => {
-    load().catch((err) => toast({ title: "Gagal memuat profil", description: err.detail, variant: "destructive" }));
+    let active = true;
+    (async () => {
+      try {
+        await load();
+      } catch (err) {
+        if (!active) return;
+        toast({ title: "Gagal memuat profil", description: err.detail, variant: "destructive" });
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const incomeSubsSorted = useMemo(() => [...incomeSubcategories].sort((a, b) => a.name.localeCompare(b.name)), [incomeSubcategories]);
