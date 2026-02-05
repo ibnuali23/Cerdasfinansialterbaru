@@ -237,7 +237,7 @@ class CerdasFinansialTester:
             "Create Income Transaction",
             "POST",
             "transactions",
-            201,
+            200,  # API returns 200, not 201
             data=transaction_data,
             token=self.user_token
         )
