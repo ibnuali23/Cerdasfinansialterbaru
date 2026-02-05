@@ -608,7 +608,6 @@ export default function ProfilePage() {
     return () => {
       active = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const incomeSubsSorted = useMemo(() => [...incomeSubcategories].sort((a, b) => a.name.localeCompare(b.name)), [incomeSubcategories]);
