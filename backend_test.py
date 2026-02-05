@@ -351,12 +351,24 @@ class CerdasFinansialTester:
         _, exp_cats = self.run_test("Get Expense Categories", "GET", "categories", 200, params={"kind": "expense"}, token=self.user_token)
         _, exp_subs = self.run_test("Get Expense Subcategories", "GET", "subcategories", 200, params={"kind": "expense"}, token=self.user_token)
         
+        # Find matching category and subcategory
+        category = exp_cats[0]
+        subcategory = None
+        for sub in exp_subs:
+            if sub['category_id'] == category['id']:
+                subcategory = sub
+                break
+        
+        if not subcategory:
+            print("❌ No matching subcategory found for edit test")
+            return False
+        
         # Edit transaction with different amount
         edit_data = {
             "type": "expense",
             "date": date.today().isoformat(),
-            "category_id": exp_cats[0]['id'],
-            "subcategory_id": exp_subs[0]['id'],
+            "category_id": category['id'],
+            "subcategory_id": subcategory['id'],
             "description": "Edited test expense",
             "amount": 75000,  # Changed from 50k to 75k
             "payment_method_id": payment_method['id']
