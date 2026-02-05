@@ -552,6 +552,338 @@ async def shutdown_db_client() -> None:
     client.close()
 
 
+
+# -------------------------
+# Reporting helpers
+# -------------------------
+
+MONTH_NAMES_ID = [
+    "Januari",
+    "Februari",
+    "Maret",
+    "April",
+    "Mei",
+    "Juni",
+    "Juli",
+    "Agustus",
+    "September",
+    "Oktober",
+    "November",
+    "Desember",
+]
+
+
+def safe_filename(s: str) -> str:
+    keep = []
+    for ch in s:
+        if ch.isalnum() or ch in ["-", "_", ".", " "]:
+            keep.append(ch)
+    return "".join(keep).strip().replace(" ", "_")
+
+
+async def build_expense_report_data(*, user: Dict[str, Any], month: str) -> ExpenseReportDataResponse:
+    y, m = ym_from_str(month)
+    start, end = month_start_end(y, m)
+
+    txs = await db.transactions.find(
+        {
+            "user_id": user["id"],
+            "type": "expense",
+            "date": {"$gte": start.isoformat(), "$lt": end.isoformat()},
+        },
+        {"_id": 0},
+    ).sort("date", 1).to_list(50000)
+
+    cats = await db.categories.find({"user_id": user["id"], "kind": "expense"}, {"_id": 0}).to_list(5000)
+    subs = await db.subcategories.find({"user_id": user["id"], "kind": "expense"}, {"_id": 0}).to_list(20000)
+    pms = await db.payment_methods.find({"user_id": user["id"]}, {"_id": 0}).to_list(2000)
+
+    cat_by_id = {c["id"]: c["name"] for c in cats}
+    sub_by_id = {s["id"]: s["name"] for s in subs}
+    pm_by_id = {p["id"]: p["name"] for p in pms}
+
+    rows: List[ReportExpenseRow] = []
+    totals: Dict[str, float] = {}
+
+    for tx in txs:
+        cat_name = cat_by_id.get(tx.get("category_id"), "-")
+        sub_name = sub_by_id.get(tx.get("subcategory_id"), "-")
+        pm_name = pm_by_id.get(tx.get("payment_method_id"), "-")
+        amt = rp(tx.get("amount", 0.0))
+        cat_id = tx.get("category_id", "")
+        totals[cat_id] = rp(totals.get(cat_id, 0.0) + amt)
+
+        rows.append(
+            ReportExpenseRow(
+                id=tx["id"],
+                date=tx.get("date", ""),
+                category_id=cat_id,
+                category_name=cat_name,
+                subcategory_id=tx.get("subcategory_id", ""),
+                subcategory_name=sub_name,
+                description=tx.get("description", ""),
+                amount=amt,
+                payment_method_id=tx.get("payment_method_id", ""),
+                payment_method_name=pm_name,
+            )
+        )
+
+    totals_by_category = [
+        ReportCategoryTotal(
+            category_id=cid,
+            category_name=cat_by_id.get(cid, "-"),
+            total=rp(total),
+        )
+        for cid, total in totals.items()
+        if cid
+    ]
+    totals_by_category.sort(key=lambda x: -x.total)
+
+    total_all = rp(sum(r.amount for r in rows))
+
+    return ExpenseReportDataResponse(
+        month=month,
+        total=total_all,
+        rows=rows,
+        totals_by_category=totals_by_category,
+    )
+
+
+def build_expense_pdf(*, user: Dict[str, Any], month: str, report: ExpenseReportDataResponse) -> bytes:
+    y, m = ym_from_str(month)
+    month_name = MONTH_NAMES_ID[m - 1]
+    current_year = datetime.now().year
+
+    buf = BytesIO()
+    doc = SimpleDocTemplate(
+        buf,
+        pagesize=A4,
+        leftMargin=1.5 * cm,
+        rightMargin=1.5 * cm,
+        topMargin=1.5 * cm,
+        bottomMargin=1.5 * cm,
+        title="Cerdas Finansial - Laporan Pengeluaran",
+    )
+
+    styles = getSampleStyleSheet()
+    title_style = styles["Title"]
+    title_style.fontName = "Helvetica-Bold"
+    title_style.fontSize = 18
+
+    normal = styles["Normal"]
+    normal.fontName = "Helvetica"
+    normal.fontSize = 10
+
+    elements: List[Any] = []
+
+    elements.append(Paragraph("💵 CERDAS FINANSIAL", title_style))
+    elements.append(Spacer(1, 6))
+    elements.append(
+        Paragraph(
+            f"Laporan Pengeluaran Bulan <b>{month_name} {y}</b><br/>Pengguna: <b>{user.get('name','-')}</b>",
+            normal,
+        )
+    )
+    elements.append(Spacer(1, 10))
+
+    # Table
+    header = ["Tanggal", "Kategori", "Subkategori", "Deskripsi", "Metode", "Nominal (Rp)"]
+    data: List[List[str]] = [header]
+
+    for r in report.rows:
+        data.append(
+            [
+                r.date,
+                r.category_name,
+                r.subcategory_name,
+                (r.description or "-")[:60],
+                r.payment_method_name,
+                f"{int(r.amount):,}".replace(",", "."),
+            ]
+        )
+
+    tbl = PdfTable(data, colWidths=[2.1 * cm, 2.5 * cm, 2.7 * cm, 5.5 * cm, 2.5 * cm, 2.6 * cm])
+    tbl.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#FBC02D")),
+                ("TEXTCOLOR", (0, 0), (-1, 0), colors.black),
+                ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                ("FONTSIZE", (0, 0), (-1, 0), 10),
+                ("ALIGN", (0, 0), (-1, -1), "LEFT"),
+                ("ALIGN", (-1, 1), (-1, -1), "RIGHT"),
+                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#DADFE3")),
+                ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#F6FBFA")]),
+                ("BOTTOMPADDING", (0, 0), (-1, 0), 6),
+                ("TOPPADDING", (0, 0), (-1, 0), 6),
+            ]
+        )
+    )
+
+    elements.append(tbl)
+    elements.append(Spacer(1, 10))
+
+    # Totals by category
+    if report.totals_by_category:
+        elements.append(Paragraph("<b>Total per kategori</b>", normal))
+        elements.append(Spacer(1, 6))
+        sum_data = [["Kategori", "Total (Rp)"]]
+        for t in report.totals_by_category:
+            sum_data.append(
+                [
+                    t.category_name,
+                    f"{int(t.total):,}".replace(",", "."),
+                ]
+            )
+        sum_tbl = PdfTable(sum_data, colWidths=[10.3 * cm, 5.6 * cm])
+        sum_tbl.setStyle(
+            TableStyle(
+                [
+                    ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#E9F7F5")),
+                    ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                    ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#DADFE3")),
+                    ("ALIGN", (1, 1), (1, -1), "RIGHT"),
+                ]
+            )
+        )
+        elements.append(sum_tbl)
+        elements.append(Spacer(1, 10))
+
+    elements.append(
+        Paragraph(
+            f"<b>Total Pengeluaran Bulan Ini:</b> Rp {int(report.total):,}".replace(",", "."),
+            normal,
+        )
+    )
+
+    def on_page(canvas, _doc):
+        canvas.saveState()
+        canvas.setFont("Helvetica", 8)
+        canvas.setFillColor(colors.HexColor("#6B7B7A"))
+        canvas.drawRightString(
+            A4[0] - 1.5 * cm,
+            1.0 * cm,
+            f"Dibuat otomatis oleh sistem Cerdas Finansial – © {current_year}",
+        )
+        canvas.restoreState()
+
+    doc.build(elements, onFirstPage=on_page, onLaterPages=on_page)
+    return buf.getvalue()
+
+
+def build_expense_xlsx_single_month(*, user: Dict[str, Any], month: str, report: ExpenseReportDataResponse) -> bytes:
+    y, m = ym_from_str(month)
+    month_name = MONTH_NAMES_ID[m - 1]
+    sheet_name = f"Laporan_{month_name}_{y}"[:31]
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = sheet_name
+
+    header_font = Font(bold=True)
+    title_font = Font(bold=True, size=14)
+    fill = PatternFill("solid", fgColor="FBC02D")
+    thin = Side(style="thin", color="DADFE3")
+    border = Border(left=thin, right=thin, top=thin, bottom=thin)
+
+    ws["A1"].value = "CERDAS FINANSIAL"
+    ws["A1"].font = title_font
+    ws["A2"].value = f"Laporan Pengeluaran Bulan {month_name} {y}"
+    ws["A3"].value = f"Pengguna: {user.get('name','-')}"
+
+    start_row = 5
+    columns = ["Tanggal", "Kategori", "Subkategori", "Deskripsi", "Nominal", "Metode Pembayaran"]
+    for col_idx, col_name in enumerate(columns, start=1):
+        cell = ws.cell(row=start_row, column=col_idx, value=col_name)
+        cell.font = header_font
+        cell.fill = fill
+        cell.border = border
+        cell.alignment = Alignment(horizontal="center", vertical="center")
+
+    row_cursor = start_row + 1
+    for r in report.rows:
+        values = [r.date, r.category_name, r.subcategory_name, r.description or "-", int(r.amount), r.payment_method_name]
+        for col_idx, v in enumerate(values, start=1):
+            c = ws.cell(row=row_cursor, column=col_idx, value=v)
+            c.border = border
+            c.alignment = Alignment(vertical="top", wrap_text=True)
+        ws.cell(row=row_cursor, column=5).number_format = "#,##0"
+        ws.cell(row=row_cursor, column=5).alignment = Alignment(horizontal="right", vertical="top")
+        row_cursor += 1
+
+    row_cursor += 1
+    ws.cell(row=row_cursor, column=4, value="Total Pengeluaran Bulan Ini:").font = Font(bold=True)
+    ws.cell(row=row_cursor, column=5, value=int(report.total)).font = Font(bold=True)
+    ws.cell(row=row_cursor, column=5).number_format = "#,##0"
+    ws.cell(row=row_cursor, column=5).alignment = Alignment(horizontal="right")
+
+    # Totals by category section
+    row_cursor += 2
+    ws.cell(row=row_cursor, column=1, value="Total per Kategori").font = Font(bold=True)
+    row_cursor += 1
+    ws.cell(row=row_cursor, column=1, value="Kategori").font = header_font
+    ws.cell(row=row_cursor, column=2, value="Total").font = header_font
+    ws.cell(row=row_cursor, column=1).fill = PatternFill("solid", fgColor="E9F7F5")
+    ws.cell(row=row_cursor, column=2).fill = PatternFill("solid", fgColor="E9F7F5")
+    row_cursor += 1
+    for t in report.totals_by_category:
+        ws.cell(row=row_cursor, column=1, value=t.category_name)
+        ws.cell(row=row_cursor, column=2, value=int(t.total)).number_format = "#,##0"
+        row_cursor += 1
+
+    # Auto width
+    for col in range(1, 7):
+        max_len = 0
+        for cell in ws[get_column_letter(col)]:
+            if cell.value is None:
+                continue
+            max_len = max(max_len, len(str(cell.value)))
+        ws.column_dimensions[get_column_letter(col)].width = min(max(12, max_len + 2), 50)
+
+    out = BytesIO()
+    wb.save(out)
+    return out.getvalue()
+
+
+def build_expense_xlsx_year(*, user: Dict[str, Any], year: int) -> bytes:
+    wb = Workbook()
+    # remove default sheet
+    default = wb.active
+    wb.remove(default)
+
+    for m in range(1, 13):
+        month = f"{year}-{str(m).padStart(2, '0')}"
+        report = await build_expense_report_data(user=user, month=month)
+        month_name = MONTH_NAMES_ID[m - 1]
+        ws = wb.create_sheet(title=f"{month_name}_{year}"[:31])
+
+        ws.append(["Tanggal", "Kategori", "Subkategori", "Deskripsi", "Nominal", "Metode Pembayaran"])
+        for c in ws[1]:
+            c.font = Font(bold=True)
+            c.fill = PatternFill("solid", fgColor="FBC02D")
+            c.alignment = Alignment(horizontal="center")
+
+        for r in report.rows:
+            ws.append([r.date, r.category_name, r.subcategory_name, r.description or "-", int(r.amount), r.payment_method_name])
+        ws.append([])
+        ws.append(["", "", "", "Total Pengeluaran Bulan Ini:", int(report.total), ""])
+        ws[ws.max_row][5].number_format = "#,##0"
+
+        # auto width
+        for col in range(1, 7):
+            max_len = 0
+            for cell in ws[get_column_letter(col)]:
+                if cell.value is None:
+                    continue
+                max_len = max(max_len, len(str(cell.value)))
+            ws.column_dimensions[get_column_letter(col)].width = min(max(12, max_len + 2), 50)
+
+    out = BytesIO()
+    wb.save(out)
+    return out.getvalue()
+
+
 # -------------------------
 # Core accounting helpers
 # -------------------------
