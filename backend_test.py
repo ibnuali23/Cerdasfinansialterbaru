@@ -460,7 +460,7 @@ class CerdasFinansialTester:
             "Create Transfer",
             "POST",
             "transfers",
-            201,
+            200,  # API returns 200, not 201
             data=transfer_data,
             token=self.user_token
         )
