@@ -673,6 +673,266 @@ class CerdasFinansialTester:
         
         return False
 
+    def test_expense_report_data_endpoint(self):
+        """Test expense report data API endpoint"""
+        print("\n=== Testing Expense Report Data Endpoint ===")
+        
+        current_month = date.today().strftime("%Y-%m")
+        
+        # Test with valid token
+        success, report_data = self.run_test(
+            "Expense Report Data",
+            "GET",
+            "reports/expenses/data",
+            200,
+            params={"month": current_month},
+            token=self.user_token
+        )
+        
+        if success:
+            # Verify response structure
+            required_fields = ['month', 'total', 'rows', 'totals_by_category']
+            missing_fields = [field for field in required_fields if field not in report_data]
+            
+            if not missing_fields:
+                print(f"✅ Report data structure correct")
+                print(f"   Month: {report_data.get('month')}")
+                print(f"   Total: {report_data.get('total')}")
+                print(f"   Rows: {len(report_data.get('rows', []))}")
+                print(f"   Category totals: {len(report_data.get('totals_by_category', []))}")
+                
+                # Test without token (should fail with 401)
+                success2, _ = self.run_test(
+                    "Expense Report Data (No Token)",
+                    "GET",
+                    "reports/expenses/data",
+                    401,
+                    params={"month": current_month}
+                )
+                
+                if success2:
+                    print("✅ Protected access working - 401 without token")
+                    return True
+                else:
+                    print("❌ Protected access failed - should return 401 without token")
+            else:
+                print(f"❌ Missing required fields: {missing_fields}")
+        
+        return False
+
+    def test_expense_report_pdf_endpoint(self):
+        """Test expense report PDF export endpoint"""
+        print("\n=== Testing Expense Report PDF Export ===")
+        
+        current_month = date.today().strftime("%Y-%m")
+        
+        try:
+            # Test PDF export
+            url = f"{self.base_url}/api/reports/expenses/pdf"
+            headers = {'Authorization': f'Bearer {self.user_token}'}
+            params = {"month": current_month}
+            
+            response = requests.get(url, headers=headers, params=params)
+            
+            if response.status_code == 200:
+                # Check content type
+                content_type = response.headers.get('content-type', '')
+                if 'application/pdf' in content_type:
+                    print("✅ PDF export successful - correct content type")
+                    
+                    # Check content disposition header
+                    disposition = response.headers.get('content-disposition', '')
+                    if 'attachment' in disposition and 'filename' in disposition:
+                        print("✅ PDF has correct download headers")
+                        
+                        # Check file size (should be > 0)
+                        if len(response.content) > 1000:  # PDF should be at least 1KB
+                            print(f"✅ PDF file size reasonable: {len(response.content)} bytes")
+                            
+                            # Test without token
+                            response_no_token = requests.get(url, params=params)
+                            if response_no_token.status_code == 401:
+                                print("✅ PDF export protected - 401 without token")
+                                return True
+                            else:
+                                print(f"❌ PDF export not protected - got {response_no_token.status_code} without token")
+                        else:
+                            print(f"❌ PDF file too small: {len(response.content)} bytes")
+                    else:
+                        print(f"❌ PDF missing download headers: {disposition}")
+                else:
+                    print(f"❌ PDF wrong content type: {content_type}")
+            else:
+                print(f"❌ PDF export failed: {response.status_code}")
+                print(f"   Response: {response.text[:200]}")
+        
+        except Exception as e:
+            print(f"❌ PDF export error: {str(e)}")
+        
+        return False
+
+    def test_expense_report_xlsx_endpoint(self):
+        """Test expense report XLSX export endpoint"""
+        print("\n=== Testing Expense Report XLSX Export ===")
+        
+        current_month = date.today().strftime("%Y-%m")
+        
+        try:
+            # Test XLSX export
+            url = f"{self.base_url}/api/reports/expenses/xlsx"
+            headers = {'Authorization': f'Bearer {self.user_token}'}
+            params = {"month": current_month}
+            
+            response = requests.get(url, headers=headers, params=params)
+            
+            if response.status_code == 200:
+                # Check content type
+                content_type = response.headers.get('content-type', '')
+                expected_type = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+                
+                if expected_type in content_type:
+                    print("✅ XLSX export successful - correct content type")
+                    
+                    # Check content disposition header
+                    disposition = response.headers.get('content-disposition', '')
+                    if 'attachment' in disposition and 'filename' in disposition:
+                        print("✅ XLSX has correct download headers")
+                        
+                        # Check file size (should be > 0)
+                        if len(response.content) > 1000:  # XLSX should be at least 1KB
+                            print(f"✅ XLSX file size reasonable: {len(response.content)} bytes")
+                            
+                            # Test without token
+                            response_no_token = requests.get(url, params=params)
+                            if response_no_token.status_code == 401:
+                                print("✅ XLSX export protected - 401 without token")
+                                return True
+                            else:
+                                print(f"❌ XLSX export not protected - got {response_no_token.status_code} without token")
+                        else:
+                            print(f"❌ XLSX file too small: {len(response.content)} bytes")
+                    else:
+                        print(f"❌ XLSX missing download headers: {disposition}")
+                else:
+                    print(f"❌ XLSX wrong content type: {content_type}")
+            else:
+                print(f"❌ XLSX export failed: {response.status_code}")
+                print(f"   Response: {response.text[:200]}")
+        
+        except Exception as e:
+            print(f"❌ XLSX export error: {str(e)}")
+        
+        return False
+
+    def test_expense_report_xlsx_year_endpoint(self):
+        """Test expense report yearly XLSX export endpoint"""
+        print("\n=== Testing Expense Report Yearly XLSX Export ===")
+        
+        current_year = date.today().year
+        
+        try:
+            # Test yearly XLSX export
+            url = f"{self.base_url}/api/reports/expenses/xlsx-year"
+            headers = {'Authorization': f'Bearer {self.user_token}'}
+            params = {"year": current_year}
+            
+            response = requests.get(url, headers=headers, params=params)
+            
+            if response.status_code == 200:
+                # Check content type
+                content_type = response.headers.get('content-type', '')
+                expected_type = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+                
+                if expected_type in content_type:
+                    print("✅ Yearly XLSX export successful - correct content type")
+                    
+                    # Check content disposition header
+                    disposition = response.headers.get('content-disposition', '')
+                    if 'attachment' in disposition and 'filename' in disposition:
+                        print("✅ Yearly XLSX has correct download headers")
+                        
+                        # Check file size (should be larger than single month)
+                        if len(response.content) > 2000:  # Yearly XLSX should be larger
+                            print(f"✅ Yearly XLSX file size reasonable: {len(response.content)} bytes")
+                            
+                            # Test without token
+                            response_no_token = requests.get(url, params=params)
+                            if response_no_token.status_code == 401:
+                                print("✅ Yearly XLSX export protected - 401 without token")
+                                return True
+                            else:
+                                print(f"❌ Yearly XLSX export not protected - got {response_no_token.status_code} without token")
+                        else:
+                            print(f"❌ Yearly XLSX file too small: {len(response.content)} bytes")
+                    else:
+                        print(f"❌ Yearly XLSX missing download headers: {disposition}")
+                else:
+                    print(f"❌ Yearly XLSX wrong content type: {content_type}")
+            else:
+                print(f"❌ Yearly XLSX export failed: {response.status_code}")
+                print(f"   Response: {response.text[:200]}")
+        
+        except Exception as e:
+            print(f"❌ Yearly XLSX export error: {str(e)}")
+        
+        return False
+
+    def test_expense_only_filtering(self):
+        """Test that only expenses (not income) are included in reports"""
+        print("\n=== Testing Expense-Only Filtering ===")
+        
+        current_month = date.today().strftime("%Y-%m")
+        
+        # Get report data
+        success, report_data = self.run_test(
+            "Get Report Data for Filtering Test",
+            "GET",
+            "reports/expenses/data",
+            200,
+            params={"month": current_month},
+            token=self.user_token
+        )
+        
+        if success and 'rows' in report_data:
+            rows = report_data['rows']
+            
+            # Check that all transactions in report are expenses
+            income_found = False
+            for row in rows:
+                # The report should only contain expense transactions
+                # We can't directly check transaction type from the report,
+                # but we can verify by checking if any income categories appear
+                pass
+            
+            # Get all income categories to verify they don't appear in expense report
+            success2, income_cats = self.run_test(
+                "Get Income Categories",
+                "GET",
+                "categories",
+                200,
+                params={"kind": "income"},
+                token=self.user_token
+            )
+            
+            if success2:
+                income_cat_ids = {cat['id'] for cat in income_cats}
+                report_cat_ids = {row.get('category_id') for row in rows}
+                
+                # Check if any income category IDs appear in the expense report
+                income_in_report = income_cat_ids.intersection(report_cat_ids)
+                
+                if not income_in_report:
+                    print("✅ Expense-only filtering working - no income categories in expense report")
+                    return True
+                else:
+                    print(f"❌ Income categories found in expense report: {income_in_report}")
+            else:
+                print("❌ Could not get income categories for filtering test")
+        else:
+            print("❌ Could not get report data for filtering test")
+        
+        return False
+
     def run_all_tests(self):
         """Run all backend tests"""
         print("🚀 Starting Cerdas Finansial Backend API Tests")
