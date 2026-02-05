@@ -274,6 +274,33 @@ class TransferOut(BaseModel):
 
 class DailySpendPoint(BaseModel):
     date: str
+
+
+class ReportExpenseRow(BaseModel):
+    id: str
+    date: str
+    category_id: str
+    category_name: str
+    subcategory_id: str
+    subcategory_name: str
+    description: str
+    amount: float
+    payment_method_id: str
+    payment_method_name: str
+
+
+class ReportCategoryTotal(BaseModel):
+    category_id: str
+    category_name: str
+    total: float
+
+
+class ExpenseReportDataResponse(BaseModel):
+    month: str
+    total: float
+    rows: List[ReportExpenseRow]
+    totals_by_category: List[ReportCategoryTotal]
+
     amount: float
 
 
