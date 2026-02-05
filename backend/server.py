@@ -590,12 +590,30 @@ async def build_expense_report_data(*, user: Dict[str, Any], month: str) -> Expe
             "type": "expense",
             "date": {"$gte": start.isoformat(), "$lt": end.isoformat()},
         },
-        {"_id": 0},
+        {
+            "_id": 0,
+            "id": 1,
+            "date": 1,
+            "category_id": 1,
+            "subcategory_id": 1,
+            "description": 1,
+            "amount": 1,
+            "payment_method_id": 1,
+        },
     ).sort("date", 1).to_list(50000)
 
-    cats = await db.categories.find({"user_id": user["id"], "kind": "expense"}, {"_id": 0}).to_list(5000)
-    subs = await db.subcategories.find({"user_id": user["id"], "kind": "expense"}, {"_id": 0}).to_list(20000)
-    pms = await db.payment_methods.find({"user_id": user["id"]}, {"_id": 0}).to_list(2000)
+    cats = await db.categories.find(
+        {"user_id": user["id"], "kind": "expense"},
+        {"_id": 0, "id": 1, "name": 1},
+    ).to_list(5000)
+    subs = await db.subcategories.find(
+        {"user_id": user["id"], "kind": "expense"},
+        {"_id": 0, "id": 1, "name": 1},
+    ).to_list(20000)
+    pms = await db.payment_methods.find(
+        {"user_id": user["id"]},
+        {"_id": 0, "id": 1, "name": 1},
+    ).to_list(2000)
 
     cat_by_id = {c["id"]: c["name"] for c in cats}
     sub_by_id = {s["id"]: s["name"] for s in subs}
@@ -1185,11 +1203,20 @@ async def budgets_overview(
     y, m = ym_from_str(month)
     start, end = month_start_end(y, m)
 
-    subs = await db.subcategories.find({"user_id": user["id"], "kind": "expense"}, {"_id": 0}).to_list(5000)
-    cats = await db.categories.find({"user_id": user["id"], "kind": "expense"}, {"_id": 0}).to_list(1000)
+    subs = await db.subcategories.find(
+        {"user_id": user["id"], "kind": "expense"},
+        {"_id": 0, "id": 1, "name": 1, "category_id": 1},
+    ).to_list(5000)
+    cats = await db.categories.find(
+        {"user_id": user["id"], "kind": "expense"},
+        {"_id": 0, "id": 1, "name": 1},
+    ).to_list(1000)
     cat_by_id = {c["id"]: c for c in cats}
 
-    budgets = await db.budgets.find({"user_id": user["id"], "year": y, "month": m}, {"_id": 0}).to_list(5000)
+    budgets = await db.budgets.find(
+        {"user_id": user["id"], "year": y, "month": m},
+        {"_id": 0, "subcategory_id": 1, "amount": 1},
+    ).to_list(5000)
     budget_by_sc = {b["subcategory_id"]: float(b.get("amount", 0.0)) for b in budgets}
 
     # spending per subcategory for month
@@ -1199,7 +1226,7 @@ async def budgets_overview(
             "type": "expense",
             "date": {"$gte": start.isoformat(), "$lt": end.isoformat()},
         },
-        {"_id": 0},
+        {"_id": 0, "subcategory_id": 1, "amount": 1},
     ).to_list(10000)
     spent_by_sc: Dict[str, float] = {}
     for tx in expense_txs:
@@ -1579,11 +1606,11 @@ async def dashboard_overview(
 
     income_txs = await db.transactions.find(
         {"user_id": user["id"], "type": "income", "date": {"$gte": start.isoformat(), "$lt": end.isoformat()}},
-        {"_id": 0},
+        {"_id": 0, "amount": 1, "date": 1},
     ).to_list(20000)
     expense_txs = await db.transactions.find(
         {"user_id": user["id"], "type": "expense", "date": {"$gte": start.isoformat(), "$lt": end.isoformat()}},
-        {"_id": 0},
+        {"_id": 0, "amount": 1, "date": 1},
     ).to_list(20000)
 
     income_total = sum(float(t.get("amount", 0.0)) for t in income_txs)
