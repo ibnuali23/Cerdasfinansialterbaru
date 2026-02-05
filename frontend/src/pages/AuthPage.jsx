@@ -234,13 +234,6 @@ export default function AuthPage() {
                   </TabsContent>
                 </Tabs>
 
-                <div className="mt-6 rounded-2xl bg-secondary p-4">
-                  <p data-testid="auth-admin-hint" className="text-xs text-muted-foreground">
-                    Admin utama sudah tersedia (seed): <span className="font-medium">{`Presiden Mubarak 👑`}</span>.
-                    
-                    Gunakan email <span className="font-medium">moebarokocu@gmail.com</span>.
-                  </p>
-                </div>
               </CardContent>
             </Card>
           </div>
