@@ -113,7 +113,67 @@ export default function DashboardPage() {
             Ringkasan pemasukan, pengeluaran, saldo, dan anggaran (real-time).
           </p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center justify-end gap-3">
+          <Button
+            data-testid="dashboard-export-pdf-button"
+            className="h-10 rounded-xl bg-[hsl(var(--accent))] text-[hsl(170_25%_10%)] hover:bg-[hsl(var(--accent)/0.92)]"
+            onClick={async () => {
+              try {
+                const res = await api.get("/reports/expenses/pdf", { params: { month }, responseType: "blob" });
+                const disposition = res.headers?.["content-disposition"];
+                const fallback = `Laporan_Pengeluaran_${month}.pdf`;
+                const matchStar = String(disposition || "").match(/filename\*=UTF-8''([^;]+)/i);
+                const match = String(disposition || "").match(/filename="?([^;\"]+)"?/i);
+                const filename = matchStar?.[1] ? decodeURIComponent(matchStar[1]) : match?.[1] || fallback;
+                const url = window.URL.createObjectURL(new Blob([res.data], { type: "application/pdf" }));
+                const a = document.createElement("a");
+                a.href = url;
+                a.download = filename;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                window.URL.revokeObjectURL(url);
+                toast({ title: "✅ Laporan berhasil dibuat", description: "File PDF akan diunduh otomatis." });
+              } catch (err) {
+                toast({ title: "Gagal ekspor PDF", description: err.detail, variant: "destructive" });
+              }
+            }}
+          >
+            📄 Ekspor PDF
+          </Button>
+
+          <Button
+            data-testid="dashboard-export-xlsx-button"
+            className="h-10 rounded-xl bg-[hsl(var(--accent))] text-[hsl(170_25%_10%)] hover:bg-[hsl(var(--accent)/0.92)]"
+            onClick={async () => {
+              try {
+                const res = await api.get("/reports/expenses/xlsx", { params: { month }, responseType: "blob" });
+                const disposition = res.headers?.["content-disposition"];
+                const fallback = `Laporan_Pengeluaran_${month}.xlsx`;
+                const matchStar = String(disposition || "").match(/filename\*=UTF-8''([^;]+)/i);
+                const match = String(disposition || "").match(/filename="?([^;\"]+)"?/i);
+                const filename = matchStar?.[1] ? decodeURIComponent(matchStar[1]) : match?.[1] || fallback;
+                const url = window.URL.createObjectURL(
+                  new Blob([res.data], {
+                    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                  }),
+                );
+                const a = document.createElement("a");
+                a.href = url;
+                a.download = filename;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                window.URL.revokeObjectURL(url);
+                toast({ title: "✅ Laporan berhasil dibuat", description: "File Excel akan diunduh otomatis." });
+              } catch (err) {
+                toast({ title: "Gagal ekspor Excel", description: err.detail, variant: "destructive" });
+              }
+            }}
+          >
+            📊 Ekspor Excel
+          </Button>
+
           <MonthPicker testId="dashboard-month-picker" value={month} onChange={setMonth} />
           <Dialog open={transferOpen} onOpenChange={setTransferOpen}>
             <DialogTrigger asChild>
