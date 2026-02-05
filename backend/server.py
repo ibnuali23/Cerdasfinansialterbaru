@@ -851,7 +851,7 @@ async def build_expense_xlsx_year(*, user: Dict[str, Any], year: int) -> bytes:
     wb.remove(default)
 
     for m in range(1, 13):
-        month = f"{year}-{str(m).padStart(2, '0')}"
+        month = f"{year}-{str(m).zfill(2)}"
         report = await build_expense_report_data(user=user, month=month)
         month_name = MONTH_NAMES_ID[m - 1]
         ws = wb.create_sheet(title=f"{month_name}_{year}"[:31])
