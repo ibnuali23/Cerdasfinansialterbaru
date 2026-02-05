@@ -274,6 +274,7 @@ class TransferOut(BaseModel):
 
 class DailySpendPoint(BaseModel):
     date: str
+    amount: float
 
 
 class ReportExpenseRow(BaseModel):
