@@ -60,6 +60,7 @@ export default function AppShell() {
 
           <div className="hidden items-center gap-2 md:flex">
             <NavItem to="/app/dashboard" label="Dashboard" testId="nav-dashboard" />
+            <NavItem to="/app/reports" label="Laporan" testId="nav-reports" />
             <NavItem to="/app/transactions" label="Transaksi" testId="nav-transactions" />
             <NavItem to="/app/profile" label="Profil" testId="nav-profile" />
             {user?.role === "admin" ? (
@@ -98,8 +99,9 @@ export default function AppShell() {
       </main>
 
       <nav className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/90 backdrop-blur md:hidden">
-        <div className="mx-auto grid max-w-7xl grid-cols-3 gap-2 px-3 py-2">
+        <div className="mx-auto grid max-w-7xl grid-cols-4 gap-2 px-3 py-2">
           <NavItem to="/app/dashboard" label="Dashboard" testId="bottomnav-dashboard" />
+          <NavItem to="/app/reports" label="Laporan" testId="bottomnav-reports" />
           <NavItem to="/app/transactions" label="Transaksi" testId="bottomnav-transactions" />
           <NavItem to="/app/profile" label="Profil" testId="bottomnav-profile" />
         </div>

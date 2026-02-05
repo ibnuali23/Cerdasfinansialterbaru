@@ -5,6 +5,7 @@ import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import AuthPage from "@/pages/AuthPage";
 import AppShell from "@/components/AppShell";
 import DashboardPage from "@/pages/DashboardPage";
+import ReportsPage from "@/pages/ReportsPage";
 import TransactionsPage from "@/pages/TransactionsPage";
 import ProfilePage from "@/pages/ProfilePage";
 import AdminPage from "@/pages/AdminPage";
@@ -56,6 +57,7 @@ export default function App() {
               }
             >
               <Route path="dashboard" element={<DashboardPage />} />
+              <Route path="reports" element={<ReportsPage />} />
               <Route path="transactions" element={<TransactionsPage />} />
               <Route path="profile" element={<ProfilePage />} />
               <Route
