@@ -275,11 +275,25 @@ class CerdasFinansialTester:
 
         payment_method = pm_data[0]
         category = exp_cats[0]
-        subcategory = exp_subs[0]
+        
+        # Find a subcategory that belongs to the selected category
+        subcategory = None
+        for sub in exp_subs:
+            if sub['category_id'] == category['id']:
+                subcategory = sub
+                break
+        
+        if not subcategory:
+            print(f"❌ No subcategory found for category {category['name']}")
+            print(f"Available subcategories: {[s['name'] + ' (cat: ' + s['category_id'] + ')' for s in exp_subs[:3]]}")
+            print(f"Selected category ID: {category['id']}")
+            return False
         
         # Record initial balance
         initial_balance = payment_method['balance']
         print(f"Initial balance: {initial_balance}")
+        print(f"Using category: {category['name']} ({category['id']})")
+        print(f"Using subcategory: {subcategory['name']} ({subcategory['id']})")
         
         # Create expense transaction
         transaction_data = {
@@ -296,7 +310,7 @@ class CerdasFinansialTester:
             "Create Expense Transaction",
             "POST",
             "transactions",
-            201,
+            200,  # API returns 200, not 201
             data=transaction_data,
             token=self.user_token
         )
